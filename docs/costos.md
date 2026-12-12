@@ -1,7 +1,6 @@
 # Costos estimados
 
-Estimación hecha con la **calculadora de precios de Azure** (https://azure.microsoft.com/pricing/calculator/), región **North Central US**, pago por uso, USD. Total de la calculadora: **$88.81/mes**. Exporten el Excel y el enlace de "Compartir" y anéxenlos al reporte.
-
+Estimación hecha con la **calculadora de precios de Azure** (https://azure.microsoft.com/pricing/calculator/), región **North Central US**, pago por uso, USD. Total de la calculadora: **$88.81/mes**. 
 | Producto (calculadora) | Configuración | Mensual 24/7 |
 |---|---|---|
 | Azure Kubernetes Service: administración del clúster | Estándar, "Sin acuerdo de nivel de servicio (gratis)" | $0.00 |
@@ -38,15 +37,8 @@ Si se dejara creado el mes completo con ese mismo uso: $33.92 + $6.32 ≈ **$40.
 - Grafana y Prometheus dentro del clúster en lugar de Azure Monitor / Managed Grafana.
 - Apagar el clúster fuera de las sesiones de trabajo y destruirlo al cerrar el semestre (`./scripts/99-destroy.sh`).
 
-## Costos reales vs. estimados (llenar para el reporte)
 
-En el portal: *Cost Management → Cost analysis*, filtrado por el grupo de recursos `rg-acortador-*`.
-
-| Periodo | Estimado | Real | Diferencia y por qué |
-|---|---|---|---|
-| | | | |
-
-## Comparación con AWS (para justificar F1)
+## Comparación con AWS 
 
 | | Azure AKS (este proyecto) | AWS EKS |
 |---|---|---|
