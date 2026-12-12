@@ -11,12 +11,12 @@ El tráfico es muy asimétrico: hay **muchas más redirecciones que creaciones**
 
 ---
 
-## F1 · Modelo de servicio y de despliegue
+## F1. Modelo de servicio y de despliegue
 
 | Decisión | Elección | Justificación |
 |---|---|---|
-| Modelo de despliegue | Nube pública | Lo exige el proyecto; sin infraestructura propia |
-| Modelo de servicio | **CaaS** (Kubernetes administrado, AKS) | El proveedor administra el plano de control; el equipo controla los contenedores. Es lo que pide F7 |
+| Modelo de despliegue | Nube pública | sin infraestructura propia |
+| Modelo de servicio | **CaaS** (Kubernetes administrado, AKS) | El proveedor administra el plano de control; el equipo controla los contenedores.  |
 | Proveedor | **Azure (Azure for Students)** | AKS cobra $0 por el plano de control en el nivel *Free*; solo se pagan los nodos, y con los $100 de crédito alcanza. En AWS, EKS cobra el plano de control por hora (fuera de la capa gratuita) y las instancias t3.micro/t2.micro gratuitas (1 GB) no aguantan Kubernetes con Prometheus |
 | Base de datos | MySQL 8.4 dentro del clúster (StatefulSet) | Azure for Students restringe servicios y regiones; dentro del clúster no depende de cuota extra. Alternativa documentada: Azure Database for MySQL Flexible Server (`DB_SSL_MODE=verify`) |
 | Registro de imágenes | GitHub Container Registry | Gratis para imágenes públicas; Azure Container Registry cuesta ~5 USD/mes |
