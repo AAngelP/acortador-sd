@@ -19,12 +19,4 @@ Todos los SLI salen de métricas que exponen los propios servicios (`/metrics`) 
 
 **Alertas configuradas** (`k8s/monitoring/prometheusrule.yaml`): RedireccionesConErrores, RedireccionesLentas, CreacionLenta, EstadisticasAtrasadas, ServicioSinReplicas.
 
-## Resultados medidos (llenar después de la prueba de carga)
 
-| SLI | Objetivo | Medido | ¿Cumple? | Evidencia |
-|---|---|---|---|---|
-| Disponibilidad redirect | ≥ 99.5 % | | | captura de Grafana + salida de k6 |
-| p95 redirect | < 100 ms | | | |
-| p95 creación | < 300 ms | | | |
-| Retraso de estadísticas p99 | < 30 s | | | |
-| Disponibilidad durante el failover | ≥ 99.5 % | | | salida de `failover-demo.sh` |
