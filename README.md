@@ -2,6 +2,19 @@
 
 Acortador de enlaces construido como **sistema distribuido en microservicios sobre Kubernetes (Azure AKS)**, con caché, cola de eventos, autoescalado, observabilidad (Prometheus + Grafana), secretos en Azure Key Vault, segmentación de red, TLS y pruebas de carga y de failover.
 
+**Instituto Politécnico Nacional · Escuela Superior de Cómputo**
+
+| | |
+|---|---|
+| Carrera | Ingeniería en Sistemas Computacionales |
+| Academia / Unidad de aprendizaje | Sistemas Distribuidos |
+| Equipo | 11 |
+| Alumnos | Ángel Pérez Alejandro<br>Santos Garduño Hugo<br>Peña Reyes Óscar Yishaq |
+| Grupo | 7CV1 |
+| Plan de estudios | 2020 |
+| Fecha | 11/12/2026 |
+| Profesor | Ojeda Santillán Rodrigo |
+
 > Tema 3 de la convocatoria: *Acortador de URLs con estadísticas de uso*.
 
 ![Panel web desplegado en Azure: creación de enlaces, clics totales, enlaces recientes y más visitados](docs/img/07-panel-web.png)
