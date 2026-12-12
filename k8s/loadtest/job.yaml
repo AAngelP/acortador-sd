@@ -1,0 +1,32 @@
+# k6 corriendo DENTRO del clúster, pegándole a la URL pública
+# (pasa por el balanceador de Azure, Traefik y los servicios).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: k6
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels: { app: k6 }
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: k6
+          image: grafana/k6:latest
+          args: ["run", "/scripts/k6.js"]
+          env:
+            - name: BASE_URL
+              value: https://CAMBIAR
+            - name: PEAK_VUS
+              value: "60"
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          volumeMounts:
+            - { name: scripts, mountPath: /scripts }
+      volumes:
+        - name: scripts
+          configMap:
+            name: k6-script

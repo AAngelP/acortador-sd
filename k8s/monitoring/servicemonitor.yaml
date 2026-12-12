@@ -1,0 +1,13 @@
+# Prometheus (kube-prometheus-stack) descubre y lee /metrics de los 3 microservicios
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: acortador-backend
+spec:
+  selector:
+    matchLabels:
+      tier: backend
+  endpoints:
+    - port: admin
+      path: /metrics
+      interval: 15s

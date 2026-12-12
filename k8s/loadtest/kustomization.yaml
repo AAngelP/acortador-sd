@@ -1,0 +1,13 @@
+# Namespace aparte: no le aplican las NetworkPolicies de la app
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: loadtest
+
+resources:
+  - namespace.yaml
+  - job.yaml
+
+configMapGenerator:
+  - name: k6-script
+    files:
+      - k6.js

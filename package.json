@@ -1,0 +1,19 @@
+{
+  "name": "acortador-sd",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Acortador de URLs con estadísticas en microservicios sobre Kubernetes (Sistemas Distribuidos 7CV1)",
+  "workspaces": [
+    "services/shortener",
+    "services/redirect",
+    "services/stats"
+  ],
+  "scripts": {
+    "test": "npm test --workspaces --if-present",
+    "up": "docker compose up --build",
+    "down": "docker compose down"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

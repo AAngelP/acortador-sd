@@ -1,0 +1,117 @@
+# Segmentación de red dentro del clúster (Fase 5).
+# Regla general: todo prohibido; solo se abre lo que cada pieza necesita.
+#
+#   Internet -> LB -> Traefik --(3000/8080)--> frontend, shortener, redirect, stats
+#   shortener/redirect/stats --(3306)--> mysql     --(6379)--> redis
+#   Prometheus (ns monitoring) --(9464)--> /metrics
+#
+# 1) Denegar todo el tráfico de entrada y salida en el namespace
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# 2) Todos pueden resolver nombres (DNS de kube-system)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-egress
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+# 3) Solo el Ingress (Traefik) puede llegar a los puertos HTTP públicos
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-from-traefik
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app, operator: In, values: [frontend, shortener, redirect, stats] }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: traefik }
+      ports:
+        - { protocol: TCP, port: 3000 }
+        - { protocol: TCP, port: 8080 }
+---
+# 3b) Pod temporal de cert-manager que valida el dominio con Let's Encrypt
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-acme-solver
+spec:
+  podSelector:
+    matchLabels: { acme.cert-manager.io/http01-solver: "true" }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: traefik }
+      ports:
+        - { protocol: TCP, port: 8089 }
+---
+# 4) Solo Prometheus puede leer /metrics (puerto admin)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-metrics-from-monitoring
+spec:
+  podSelector:
+    matchLabels: { tier: backend }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: monitoring }
+      ports:
+        - { protocol: TCP, port: 9464 }
+---
+# 5) MySQL y Redis solo aceptan conexiones de los microservicios
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-data-from-backend
+spec:
+  podSelector:
+    matchLabels: { tier: data }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { tier: backend }
+      ports:
+        - { protocol: TCP, port: 3306 }
+        - { protocol: TCP, port: 6379 }
+---
+# 6) Los microservicios solo pueden salir hacia MySQL y Redis
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-backend-to-data
+spec:
+  podSelector:
+    matchLabels: { tier: backend }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { tier: data }
+      ports:
+        - { protocol: TCP, port: 3306 }
+        - { protocol: TCP, port: 6379 }

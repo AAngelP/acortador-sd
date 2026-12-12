@@ -1,0 +1,30 @@
+# Entrada única (Traefik). El balanceador de Azure reparte el tráfico entre
+# las réplicas de Traefik y Traefik entre las réplicas de cada servicio.
+# Traefik da prioridad a la regla más larga, por eso "/" (redirect) queda al final.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: acortador
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /api/urls
+            pathType: Prefix
+            backend: { service: { name: shortener, port: { name: http } } }
+          - path: /api/openapi.yaml
+            pathType: Exact
+            backend: { service: { name: shortener, port: { name: http } } }
+          - path: /docs
+            pathType: Prefix
+            backend: { service: { name: shortener, port: { name: http } } }
+          - path: /api/stats
+            pathType: Prefix
+            backend: { service: { name: stats, port: { name: http } } }
+          - path: /app
+            pathType: Prefix
+            backend: { service: { name: frontend, port: { name: http } } }
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: redirect, port: { name: http } } }

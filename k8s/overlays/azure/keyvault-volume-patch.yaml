@@ -1,0 +1,18 @@
+# Monta el volumen CSI de Azure Key Vault. Al montarse, el driver crea/actualiza
+# el Secret "app-secrets" de Kubernetes con los valores de Key Vault.
+# (El "kind" y el "name" los pone kustomize según el target del patch.)
+- op: add
+  path: /spec/template/spec/volumes/-
+  value:
+    name: keyvault
+    csi:
+      driver: secrets-store.csi.k8s.io
+      readOnly: true
+      volumeAttributes:
+        secretProviderClass: azure-keyvault
+- op: add
+  path: /spec/template/spec/containers/0/volumeMounts/-
+  value:
+    name: keyvault
+    mountPath: /mnt/secrets
+    readOnly: true

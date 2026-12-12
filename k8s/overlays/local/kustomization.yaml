@@ -1,0 +1,28 @@
+# Para probar en un Kubernetes local (Docker Desktop, kind o minikube)
+# antes de gastar créditos en Azure. Las contraseñas aquí son de PRUEBA.
+#   docker compose build            (crea las imágenes acortador-*:latest)
+#   kubectl apply -k k8s/overlays/local
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+secretGenerator:
+  - name: app-secrets
+    namespace: acortador
+    options:
+      disableNameSuffixHash: true
+    literals:
+      - mysql-root-password=localRoot123
+      - shortener-db-password=localShort123
+      - redirect-db-password=localRedir123
+      - stats-db-password=localStats123
+      - redis-password=localRedis123
+      - hashids-salt=localSalt123
+
+images:
+  - { name: acortador-shortener, newName: acortador-sd-shortener, newTag: latest }
+  - { name: acortador-redirect, newName: acortador-sd-redirect, newTag: latest }
+  - { name: acortador-stats, newName: acortador-sd-stats, newTag: latest }
+  - { name: acortador-frontend, newName: acortador-sd-frontend, newTag: latest }

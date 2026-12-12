@@ -1,0 +1,47 @@
+# PLANTILLA. scripts/deploy-app.sh la copia a generated/kustomization.yaml
+# reemplazando los valores __ASÍ__. No edites generated/ a mano.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../../base
+  - ../../../monitoring
+  - secretproviderclass.yaml
+
+images:
+  - { name: acortador-shortener, newName: ghcr.io/__GHCR_OWNER__/acortador-shortener, newTag: __IMAGE_TAG__ }
+  - { name: acortador-redirect, newName: ghcr.io/__GHCR_OWNER__/acortador-redirect, newTag: __IMAGE_TAG__ }
+  - { name: acortador-stats, newName: ghcr.io/__GHCR_OWNER__/acortador-stats, newTag: __IMAGE_TAG__ }
+  - { name: acortador-frontend, newName: ghcr.io/__GHCR_OWNER__/acortador-frontend, newTag: __IMAGE_TAG__ }
+
+patches:
+  # Todos los pods que usan secretos montan el volumen de Key Vault
+  - path: keyvault-volume-patch.yaml
+    target:
+      labelSelector: keyvault=true
+  # Siempre descargar la imagen (se usa la etiqueta latest o el SHA del commit)
+  - target: { kind: Deployment, labelSelector: tier=backend }
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: Always
+  - target: { kind: ConfigMap, name: app-config }
+    patch: |-
+      - op: replace
+        path: /data/PUBLIC_BASE_URL
+        value: https://__HOST__
+  # Dominio público + certificado TLS de Let's Encrypt (cert-manager)
+  - target: { kind: Ingress, name: acortador }
+    patch: |-
+      - op: add
+        path: /metadata/annotations
+        value:
+          cert-manager.io/cluster-issuer: letsencrypt
+      - op: add
+        path: /spec/rules/0/host
+        value: __HOST__
+      - op: add
+        path: /spec/tls
+        value:
+          - hosts: [__HOST__]
+            secretName: acortador-tls

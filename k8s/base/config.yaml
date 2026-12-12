@@ -1,0 +1,16 @@
+# Configuración NO secreta compartida por los microservicios.
+# Las contraseñas van en el Secret app-secrets (Key Vault en Azure).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+data:
+  DB_HOST: mysql
+  DB_PORT: "3306"
+  REDIS_URL: redis://redis:6379
+  CLICKS_STREAM: clicks
+  CLICKS_GROUP: stats
+  CACHE_TTL_SECONDS: "86400"
+  CREATE_LIMIT_PER_MINUTE: "10"
+  # Se reemplaza en el overlay de Azure por el dominio público
+  PUBLIC_BASE_URL: http://localhost

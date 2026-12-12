@@ -1,0 +1,57 @@
+# Reglas de los SLOs (ver docs/slos.md). Las alertas se ven en
+# Prometheus -> Alerts y en Grafana.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: acortador-slos
+spec:
+  groups:
+    - name: acortador.sli
+      interval: 30s
+      rules:
+        # SLI de disponibilidad: proporción de respuestas que NO son 5xx
+        - record: acortador:availability:ratio_rate5m
+          expr: |
+            1 - (
+              sum by (service) (rate(http_request_duration_seconds_count{namespace="acortador",status=~"5.."}[5m]))
+              /
+              clamp_min(sum by (service) (rate(http_request_duration_seconds_count{namespace="acortador"}[5m])), 1e-9)
+            )
+        # SLI de latencia: p95 por servicio
+        - record: acortador:latency_p95:seconds_5m
+          expr: |
+            histogram_quantile(0.95,
+              sum by (le, service) (rate(http_request_duration_seconds_bucket{namespace="acortador"}[5m])))
+    - name: acortador.alerts
+      rules:
+        - alert: RedireccionesConErrores
+          expr: acortador:availability:ratio_rate5m{service="redirect"} < 0.995
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: "Más de 0.5 % de errores 5xx en redirect"
+            description: "Disponibilidad actual {{ $value | humanizePercentage }} (SLO 99.5 %)."
+        - alert: RedireccionesLentas
+          expr: acortador:latency_p95:seconds_5m{service="redirect"} > 0.1
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "p95 de redirect mayor a 100 ms"
+        - alert: CreacionLenta
+          expr: acortador:latency_p95:seconds_5m{service="shortener"} > 0.3
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "p95 de creación de URLs mayor a 300 ms"
+        - alert: EstadisticasAtrasadas
+          expr: max(clicks_stream_lag{namespace="acortador"}) > 1000
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "Hay más de 1000 clics sin procesar en el stream"
+        - alert: ServicioSinReplicas
+          expr: kube_deployment_status_replicas_available{namespace="acortador"} < 1
+          for: 2m
+          labels: { severity: critical }
+          annotations:
+            summary: "El deployment {{ $labels.deployment }} no tiene réplicas disponibles"

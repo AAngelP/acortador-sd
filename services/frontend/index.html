@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acortador SD · 7CV1</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#667085; --line:#e4e7ec; --accent:#2f5bea; --ok:#12805c; --err:#c0392b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--ink); color:#fff; padding:1.25rem 1.5rem; }
+  header h1 { margin:0; font-size:1.25rem; }
+  header p { margin:.25rem 0 0; color:#c8ccd6; font-size:.9rem; }
+  main { max-width:1100px; margin:0 auto; padding:1.5rem; display:grid; gap:1.25rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:1.25rem; }
+  h2 { font-size:1rem; margin:0 0 .75rem; }
+  form { display:flex; gap:.5rem; flex-wrap:wrap; }
+  input[type=url] { flex:1 1 420px; padding:.7rem .8rem; border:1px solid var(--line); border-radius:8px; font-size:1rem; }
+  button { padding:.7rem 1.1rem; border:0; border-radius:8px; background:var(--accent); color:#fff; font-size:1rem; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--accent); border:1px solid var(--accent); padding:.35rem .7rem; font-size:.85rem; }
+  #result { margin-top:.75rem; min-height:1.5rem; }
+  .ok { color:var(--ok); } .err { color:var(--err); }
+  .kpis { display:grid; grid-template-columns:repeat(3, 1fr); gap:1rem; }
+  .kpi { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:1rem; }
+  .kpi b { display:block; font-size:1.6rem; }
+  .kpi span { color:var(--muted); font-size:.85rem; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; }
+  table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  th, td { text-align:left; padding:.45rem .4rem; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  td.url { max-width:320px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  a { color:var(--accent); }
+  tr.sel { background:#eef2ff; }
+  tr[data-code] { cursor:pointer; }
+  .bars { display:flex; align-items:flex-end; gap:4px; height:120px; border-bottom:1px solid var(--line); margin-bottom:.4rem; }
+  .bar { flex:1; background:var(--accent); border-radius:3px 3px 0 0; min-height:2px; position:relative; }
+  .bar:hover::after { content:attr(data-tip); position:absolute; bottom:100%; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; font-size:.75rem; padding:2px 6px; border-radius:4px; white-space:nowrap; }
+  .muted { color:var(--muted); font-size:.85rem; }
+  .split { display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-top:.75rem; }
+  footer { text-align:center; color:var(--muted); font-size:.8rem; padding:1rem; }
+  @media (max-width: 760px) { .grid2, .kpis, .split { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Acortador de URLs con estadísticas</h1>
+  <p>Proyecto integrador · Sistemas Distribuidos 7CV1 · ESCOM-IPN</p>
+</header>
+<main>
+  <section class="card">
+    <h2>Acortar un enlace</h2>
+    <form id="form">
+      <input id="url" type="url" required placeholder="https://www.ejemplo.com/una/url/muy/larga" maxlength="2048">
+      <button type="submit">Acortar</button>
+    </form>
+    <div id="result" aria-live="polite"></div>
+  </section>
+
+  <section class="kpis">
+    <div class="kpi"><b id="k-total">–</b><span>Clics totales</span></div>
+    <div class="kpi"><b id="k-urls">–</b><span>Enlaces con clics</span></div>
+    <div class="kpi"><b id="k-hour">–</b><span>Clics en la última hora</span></div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>Enlaces recientes</h2>
+      <table><thead><tr><th>Código</th><th>Destino</th></tr></thead><tbody id="recent"></tbody></table>
+    </div>
+    <div class="card">
+      <h2>Más visitados</h2>
+      <table><thead><tr><th>Código</th><th class="num">Clics</th><th>Último clic</th></tr></thead><tbody id="top"></tbody></table>
+    </div>
+  </section>
+
+  <section class="card" id="detail">
+    <h2>Detalle <span id="d-code" class="muted">(elige un enlace de las tablas)</span></h2>
+    <div id="d-body" class="muted">Sin selección.</div>
+  </section>
+</main>
+<footer>API documentada en <a href="/docs">/docs</a> · El panel se actualiza cada 10 s</footer>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  let selected = null;
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function fmtDate(d) { return d ? new Date(d).toLocaleString('es-MX') : '–'; }
+  async function getJson(url, opts) {
+    const res = await fetch(url, opts);
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || `Error ${res.status}`);
+    return body;
+  }
+
+  $('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('result').innerHTML = '<span class="muted">Creando…</span>';
+    try {
+      const data = await getJson('/api/urls', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: $('url').value }),
+      });
+      $('result').innerHTML = `<span class="ok">Listo:</span> <a href="${esc(data.shortUrl)}" target="_blank" rel="noopener">${esc(data.shortUrl)}</a>
+        <button class="ghost" id="copy">Copiar</button>`;
+      $('copy').onclick = () => navigator.clipboard.writeText(data.shortUrl).then(() => ($('copy').textContent = 'Copiado'));
+      $('url').value = '';
+      refresh();
+    } catch (err) {
+      $('result').innerHTML = `<span class="err">${esc(err.message)}</span>`;
+    }
+  });
+
+  function rowClick(tbody) {
+    tbody.querySelectorAll('tr[data-code]').forEach((tr) => {
+      tr.onclick = () => { selected = tr.dataset.code; loadDetail(); markSelected(); };
+    });
+  }
+  function markSelected() {
+    document.querySelectorAll('tr[data-code]').forEach((tr) => tr.classList.toggle('sel', tr.dataset.code === selected));
+  }
+
+  async function loadSummary() {
+    const s = await getJson('/api/stats/summary');
+    $('k-total').textContent = s.totalClicks.toLocaleString('es-MX');
+    $('k-urls').textContent = s.urlsWithClicks.toLocaleString('es-MX');
+    $('k-hour').textContent = s.clicksLastHour.toLocaleString('es-MX');
+  }
+  async function loadRecent() {
+    const rows = await getJson('/api/urls?limit=10');
+    $('recent').innerHTML = rows.map((r) => `<tr data-code="${esc(r.code)}">
+      <td><a href="/${esc(r.code)}" target="_blank" rel="noopener">${esc(r.code)}</a></td>
+      <td class="url" title="${esc(r.longUrl)}">${esc(r.longUrl)}</td></tr>`).join('') || '<tr><td colspan="2" class="muted">Aún no hay enlaces.</td></tr>';
+    rowClick($('recent'));
+  }
+  async function loadTop() {
+    const rows = await getJson('/api/stats/top?limit=10');
+    $('top').innerHTML = rows.map((r) => `<tr data-code="${esc(r.code)}">
+      <td>${esc(r.code)}</td><td class="num">${r.total.toLocaleString('es-MX')}</td><td>${fmtDate(r.lastClickAt)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Aún no hay clics.</td></tr>';
+    rowClick($('top'));
+  }
+  function list(items) {
+    if (!items.length) return '<p class="muted">Sin datos.</p>';
+    return `<table>${items.map((i) => `<tr><td>${esc(i.name)}</td><td class="num">${i.clicks}</td></tr>`).join('')}</table>`;
+  }
+  async function loadDetail() {
+    if (!selected) return;
+    $('d-code').textContent = selected;
+    try {
+      const [info, st] = await Promise.all([getJson(`/api/urls/${selected}`), getJson(`/api/stats/${selected}`)]);
+      const max = Math.max(1, ...st.byDay.map((d) => d.clicks));
+      const bars = st.byDay.map((d) => `<div class="bar" style="height:${(d.clicks / max) * 100}%" data-tip="${esc(d.day)}: ${d.clicks}"></div>`).join('');
+      $('d-body').innerHTML = `
+        <p><b>${st.total.toLocaleString('es-MX')}</b> clics · último: ${fmtDate(st.lastClickAt)}</p>
+        <p class="muted">Destino: <a href="${esc(info.longUrl)}" target="_blank" rel="noopener">${esc(info.longUrl)}</a></p>
+        <p class="muted">Clics por día (últimos 14 días, UTC)</p>
+        ${st.byDay.length ? `<div class="bars">${bars}</div>` : '<p class="muted">Sin clics recientes.</p>'}
+        <div class="split"><div><h2>Origen</h2>${list(st.referrers)}</div><div><h2>Navegador</h2>${list(st.browsers)}</div></div>`;
+    } catch (err) {
+      $('d-body').innerHTML = `<span class="err">${esc(err.message)}</span>`;
+    }
+  }
+  async function refresh() {
+    await Promise.allSettled([loadSummary(), loadRecent(), loadTop(), loadDetail()]);
+    markSelected();
+  }
+  refresh();
+  setInterval(refresh, 10000);
+</script>
+</body>
+</html>

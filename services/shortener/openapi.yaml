@@ -1,0 +1,188 @@
+openapi: 3.0.3
+info:
+  title: Acortador de URLs con estadísticas
+  version: 1.0.0
+  description: |
+    API pública del proyecto integrador de Sistemas Distribuidos (7CV1).
+    La atienden tres microservicios detrás del mismo Ingress:
+    - **shortener**: `/api/urls`
+    - **stats**: `/api/stats`
+    - **redirect**: `/{code}`
+servers:
+  - url: /
+tags:
+  - name: urls
+    description: Creación y consulta de URLs cortas (servicio shortener)
+  - name: redirect
+    description: Redirección (servicio redirect)
+  - name: stats
+    description: Estadísticas de uso (servicio stats)
+paths:
+  /api/urls:
+    post:
+      tags: [urls]
+      summary: Crear una URL corta
+      description: Límite de 10 creaciones por minuto por IP (configurable).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url:
+                  type: string
+                  format: uri
+                  maxLength: 2048
+                  example: https://www.escom.ipn.mx/
+      responses:
+        '201':
+          description: URL corta creada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Url' }
+        '400': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+    get:
+      tags: [urls]
+      summary: Listar las URLs más recientes
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: Lista de URLs
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Url' }
+  /api/urls/{code}:
+    get:
+      tags: [urls]
+      summary: Consultar una URL corta
+      parameters:
+        - $ref: '#/components/parameters/Code'
+      responses:
+        '200':
+          description: Datos de la URL
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Url' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /{code}:
+    get:
+      tags: [redirect]
+      summary: Redirigir a la URL original
+      description: Registra el clic de forma asíncrona (Redis Streams) y responde 302.
+      parameters:
+        - $ref: '#/components/parameters/Code'
+      responses:
+        '302':
+          description: Redirección a la URL original
+          headers:
+            Location:
+              schema: { type: string, format: uri }
+        '404':
+          description: El código no existe (página HTML)
+  /api/stats/summary:
+    get:
+      tags: [stats]
+      summary: Resumen global de clics
+      responses:
+        '200':
+          description: Resumen
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalClicks: { type: integer }
+                  urlsWithClicks: { type: integer }
+                  clicksLastHour: { type: integer }
+  /api/stats/top:
+    get:
+      tags: [stats]
+      summary: URLs con más clics
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 10 }
+      responses:
+        '200':
+          description: Ranking
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    code: { type: string }
+                    total: { type: integer }
+                    lastClickAt: { type: string, format: date-time }
+  /api/stats/{code}:
+    get:
+      tags: [stats]
+      summary: Estadísticas de una URL corta
+      parameters:
+        - $ref: '#/components/parameters/Code'
+      responses:
+        '200':
+          description: Estadísticas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UrlStats' }
+        '400': { $ref: '#/components/responses/Error' }
+components:
+  parameters:
+    Code:
+      in: path
+      name: code
+      required: true
+      schema: { type: string, pattern: '^[A-Za-z0-9]{4,16}$' }
+      example: aB3xY9k
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+  schemas:
+    Url:
+      type: object
+      properties:
+        code: { type: string, example: aB3xY9k }
+        shortUrl: { type: string, format: uri }
+        longUrl: { type: string, format: uri }
+        createdAt: { type: string, format: date-time }
+    Count:
+      type: object
+      properties:
+        name: { type: string }
+        clicks: { type: integer }
+    UrlStats:
+      type: object
+      properties:
+        code: { type: string }
+        total: { type: integer }
+        lastClickAt: { type: string, format: date-time, nullable: true }
+        byDay:
+          type: array
+          items:
+            type: object
+            properties:
+              day: { type: string, example: '2026-12-11' }
+              clicks: { type: integer }
+        referrers:
+          type: array
+          items: { $ref: '#/components/schemas/Count' }
+        browsers:
+          type: array
+          items: { $ref: '#/components/schemas/Count' }

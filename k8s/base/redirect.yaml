@@ -1,0 +1,111 @@
+# redirect: Resuelve códigos y redirige (ruta crítica)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redirect
+  labels: { app: redirect, tier: backend, keyvault: "true" }
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: { app: redirect }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app: redirect, tier: backend }
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      # Reparte las réplicas entre nodos: si se cae un nodo, sigue habiendo servicio
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: redirect }
+      containers:
+        - name: redirect
+          image: acortador-redirect
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 3000 }
+            - { name: admin, containerPort: 9464 }
+          envFrom:
+            - configMapRef: { name: app-config }
+          env:
+            - { name: SERVICE_NAME, value: redirect }
+            - { name: DB_NAME, value: urls_db }
+            - { name: DB_USER, value: redirect }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: app-secrets, key: redirect-db-password }
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: app-secrets, key: redis-password }
+          resources:
+            requests: { cpu: 100m, memory: 96Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          readinessProbe:
+            httpGet: { path: /readyz, port: admin }
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: { path: /healthz, port: admin }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redirect
+  labels: { app: redirect, tier: backend }
+spec:
+  selector: { app: redirect }
+  ports:
+    - { name: http, port: 80, targetPort: http }
+    - { name: admin, port: 9464, targetPort: admin }
+---
+# Autoescalado horizontal por CPU (metrics-server viene incluido en AKS)
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: redirect
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: redirect }
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 60 }
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 60
+---
+# Durante mantenimientos (drain de un nodo) siempre queda al menos 1 réplica
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: redirect
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: redirect }

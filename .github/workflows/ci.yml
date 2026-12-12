@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+
+  images:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { name: shortener, context: services, file: services/shortener/Dockerfile }
+          - { name: redirect, context: services, file: services/redirect/Dockerfile }
+          - { name: stats, context: services, file: services/stats/Dockerfile }
+          - { name: frontend, context: services/frontend, file: services/frontend/Dockerfile }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dueño en minúsculas (ghcr lo exige)
+        run: echo "OWNER=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: true
+          tags: |
+            ghcr.io/${{ env.OWNER }}/acortador-${{ matrix.name }}:latest
+            ghcr.io/${{ env.OWNER }}/acortador-${{ matrix.name }}:${{ github.sha }}

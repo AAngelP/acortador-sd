@@ -1,0 +1,3 @@
+# Forzar saltos de línea LF: los scripts .sh fallan con CRLF (Windows)
+* text=auto eol=lf
+*.png binary

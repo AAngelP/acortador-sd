@@ -1,0 +1,21 @@
+{
+  "name": "shortener",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Microservicio que crea y consulta URLs cortas",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "hashids": "^2.3.0",
+    "ioredis": "^5.6.1",
+    "mysql2": "^3.14.1",
+    "prom-client": "^15.1.3"
+  }
+}

@@ -1,0 +1,8 @@
+# Copia como terraform.tfvars (NO se sube a Git) y llena tus datos.
+subscription_id = "00000000-0000-0000-0000-000000000000"
+location        = "northcentralus"   # permitida: westus, centralus, canadacentral, northcentralus, eastus
+node_vm_size    = "Standard_B2als_v2" # la única disponible en esta suscripción
+alert_email     = "tu-correo@alumno.ipn.mx"
+monthly_budget  = 30
+create_budget   = true
+# admin_ip_cidrs = ["201.123.45.67/32"]   # tu IP pública, opcional
