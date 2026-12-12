@@ -165,17 +165,9 @@ Detalle de costos en [docs/costos.md](docs/costos.md).
 | Seguridad F5 (15) | [docs/seguridad.md](docs/seguridad.md), `infra/terraform/azure/main.tf` (Key Vault, RBAC, NSG), `k8s/base/networkpolicies.yaml`, `scripts/security-evidence.sh` |
 | Microservicios en Kubernetes con observabilidad F7 (25) | `services/`, `k8s/base/`, `k8s/monitoring/` |
 | Escalabilidad y resiliencia (15) | `k8s/loadtest/k6.js`, `scripts/load-test.sh`, `scripts/failover-demo.sh` |
-| Reporte y bitácora (10) | [docs/reporte-final.md](docs/reporte-final.md) (plantilla), [BITACORA.md](BITACORA.md) |
 | API REST documentada F6 | `services/shortener/openapi.yaml`, servida en `/docs` |
 | Reproducibilidad / IaC (extra) | Terraform + scripts + este README |
 | Costos | [docs/costos.md](docs/costos.md) |
 
-Guion de la exposición y de la demo: [docs/demo.md](docs/demo.md).
 
-## Equipo
 
-| Integrante | Boleta | Rol principal |
-|---|---|---|
-| | | |
-| | | |
-| | | |
