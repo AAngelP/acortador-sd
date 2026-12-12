@@ -15,8 +15,8 @@ providers:
     publishedService:
       enabled: true
 
+# El Service ya es LoadBalancer por defecto en el chart
 service:
-  type: LoadBalancer
   spec:
     # Conserva la IP real del cliente (la usa el límite de peticiones)
     externalTrafficPolicy: Local
@@ -39,10 +39,6 @@ affinity:
           labelSelector:
             matchLabels:
               app.kubernetes.io/name: traefik
-
-logs:
-  access:
-    enabled: true
 
 metrics:
   prometheus:
